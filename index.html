@@ -1520,21 +1520,24 @@ function renderResultScreen() {
 
 function shareProfile() {
   const p = appState.result.personality;
+  const shareUrl = 'https://minstonma.github.io/tingong-creator-profile/';
   const shareText = `我在天宫创客空间检测出创客人格：${p.name}（${p.en}）。来测测你是什么类型？`;
+  const copyContent = `${shareText}\n${shareUrl}`;
 
   if (navigator.share) {
     navigator.share({
       title: '天宫创客空间 · 创客人格检测',
       text: shareText,
+      url: shareUrl,
     }).catch(() => {});
   } else if (navigator.clipboard) {
-    navigator.clipboard.writeText(shareText).then(() => {
-      alert('已复制分享文案到剪贴板，截图分享你的创客档案吧！');
+    navigator.clipboard.writeText(copyContent).then(() => {
+      alert('已复制分享文案及链接到剪贴板，快去分享吧！');
     }).catch(() => {
-      alert('请截图分享你的创客档案！');
+      prompt('复制下方链接分享给你的朋友：', shareUrl);
     });
   } else {
-    alert('请截图分享你的创客档案！');
+    prompt('复制下方链接分享给你的朋友：', shareUrl);
   }
 }
 
