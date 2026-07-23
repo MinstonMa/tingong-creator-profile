@@ -1,0 +1,1564 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>天宫创客空间 · 创客人格检测</title>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: rgba(255,255,255,0.04);
+    --border: rgba(255,255,255,0.08);
+    --border-active: rgba(255,255,255,0.25);
+    --text-primary: rgba(255,255,255,0.92);
+    --text-secondary: rgba(255,255,255,0.55);
+    --text-tertiary: rgba(255,255,255,0.30);
+    --accent-blue: #4A90D9;
+    --accent-purple: #8B5CF6;
+    --accent-gold: #D4A853;
+    --accent-teal: #34D399;
+    --font-display: 'STKaiti', 'KaiTi', '楷体', '华文楷体', serif;
+    --font-body: 'PingFang SC', 'Microsoft YaHei', '微软雅黑', 'Hiragino Sans GB', sans-serif;
+    --font-mono: 'SF Mono', 'Cascadia Code', 'Consolas', 'Menlo', monospace;
+    --transition-smooth: cubic-bezier(0.22, 0.61, 0.36, 1);
+    --text-glow: 0 0 20px rgba(180,200,240,0.15);
+  }
+
+  * {
+    margin: 0; padding: 0; box-sizing: border-box;
+    -webkit-touch-callout: none;
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+  }
+
+  input, button {
+    -webkit-appearance: none;
+    appearance: none;
+    outline: none;
+    border: none;
+    font-family: inherit;
+  }
+
+  img {
+    -webkit-touch-callout: none;
+  }
+
+  ::selection {
+    background: rgba(74,144,217,0.3);
+    color: #fff;
+  }
+
+  /* ═══ Canvas 背景层 ═══ */
+  #particles {
+    position: fixed; top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* ═══ 主应用容器 ═══ */
+  #app {
+    position: fixed; top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  /* ═══ 屏幕容器 ═══ */
+  .screen {
+    position: absolute; top: 0; left: 0;
+    width: 100%; height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 20px;
+  }
+
+  /* ═══ 扫描线覆盖层 ═══ */
+  #scan-overlay {
+    position: fixed; top: 50%; left: 0;
+    width: 100%; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+    z-index: 10;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.08s;
+    box-shadow: 0 0 12px rgba(150,200,255,0.4);
+  }
+
+  /* ═══ 通用动画关键帧 ═══ */
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeInScale {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  @keyframes revealChar {
+    from { clip-path: inset(0 100% 0 0); }
+    to { clip-path: inset(0 0 0 0); }
+  }
+
+  @keyframes scanBar {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
+  }
+
+  @keyframes hexRotate {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  @keyframes analyzeProgress {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(0%); }
+  }
+
+  @keyframes starPop {
+    0% { transform: scale(0.2); opacity: 0; }
+    60% { transform: scale(1.25); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  /* ═══ Boot Screen ═══ */
+  .boot-container {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: calc(100% - 40px);
+    max-width: 400px;
+    text-align: center;
+  }
+
+  .boot-school {
+    font-family: var(--font-sans);
+    font-size: clamp(11px, 2.6vw, 13px);
+    letter-spacing: 0.2em;
+    color: var(--text-tertiary);
+    text-align: center;
+    opacity: 0;
+    animation: fadeIn 0.8s var(--transition-smooth) 0.2s forwards;
+  }
+
+  .boot-title {
+    font-family: var(--font-display);
+    font-size: clamp(28px, 8vw, 44px);
+    font-weight: 400;
+    letter-spacing: 0.15em;
+    color: var(--text-primary);
+    margin-top: 16px;
+    line-height: 1.3;
+    text-align: center;
+    text-shadow: var(--text-glow);
+  }
+
+  .boot-title .char {
+    display: inline-block;
+    clip-path: inset(0 100% 0 0);
+    animation: revealChar 0.6s var(--transition-smooth) forwards;
+    white-space: pre;
+  }
+
+  .boot-subtitle {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: clamp(30px, 9vw, 56px);
+    letter-spacing: 0.08em;
+    color: var(--text-primary);
+    margin-top: 4px;
+    text-align: center;
+    opacity: 0;
+    text-shadow: var(--text-glow), 0 0 40px rgba(180,200,240,0.12);
+    animation: fadeInScale 0.9s var(--transition-smooth) 1.2s forwards;
+  }
+
+  .boot-loading {
+    margin-top: 48px;
+    text-align: left;
+    width: 100%;
+    opacity: 0;
+    animation: fadeIn 0.6s var(--transition-smooth) 2.2s forwards;
+  }
+
+  .boot-load-line {
+    font-family: var(--font-body);
+    font-size: clamp(11px, 2.4vw, 12px);
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    letter-spacing: 0.06em;
+  }
+
+  .boot-load-line .prefix {
+    color: var(--accent-blue);
+    flex-shrink: 0;
+  }
+
+  .boot-load-line .label {
+    flex-shrink: 0;
+  }
+
+  .boot-load-line .bar {
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+    position: relative;
+    overflow: hidden;
+    min-width: 40px;
+  }
+
+  .boot-load-line .bar::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: var(--accent-blue);
+    transform: translateX(-100%);
+    animation: scanBar 1.2s var(--transition-smooth) forwards;
+  }
+
+  .boot-load-line:nth-child(2) .bar::after { animation-delay: 0.6s; }
+  .boot-load-line:nth-child(3) .bar::after { animation-delay: 1.2s; }
+
+  .boot-btn {
+    margin-top: 56px;
+    padding: 14px 48px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border-active);
+    border-radius: 2px;
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: clamp(14px, 3.2vw, 16px);
+    letter-spacing: 0.35em;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: background 0.3s, border-color 0.3s, box-shadow 0.3s;
+    opacity: 0;
+    animation: fadeIn 0.8s var(--transition-smooth) 3.0s forwards;
+  }
+
+  .boot-btn:active {
+    background: rgba(255,255,255,0.12);
+    border-color: rgba(255,255,255,0.4);
+    box-shadow: 0 0 20px rgba(74,144,217,0.15);
+  }
+
+  /* ═══ Question Screen ═══ */
+  .question-container {
+    width: 100%;
+    max-width: 380px;
+  }
+
+  .question-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 40px;
+  }
+
+  .question-num {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--text-tertiary);
+  }
+
+  .question-title {
+    font-family: var(--font-body);
+    font-size: clamp(18px, 5vw, 24px);
+    font-weight: 400;
+    line-height: 1.65;
+    color: var(--text-primary);
+    margin-bottom: 36px;
+    letter-spacing: 0.06em;
+  }
+
+  .option-btn {
+    width: 100%;
+    padding: 16px 20px;
+    margin-bottom: 10px;
+    background: rgba(255,255,255,0.035);
+    border: 0.5px solid var(--border);
+    border-radius: 4px;
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 15px;
+    text-align: left;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: background 0.25s, border-color 0.25s, transform 0.25s;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    -webkit-tap-highlight-color: transparent;
+    letter-spacing: 0.04em;
+  }
+
+  .option-btn .key {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-tertiary);
+    min-width: 16px;
+    text-align: center;
+  }
+
+  .option-btn:active {
+    background: rgba(255,255,255,0.08);
+    border-color: var(--border-active);
+    transform: scale(0.985);
+  }
+
+  .option-btn.selected {
+    background: rgba(74,144,217,0.1);
+    border-color: var(--accent-blue);
+  }
+
+  .option-btn.disabled {
+    pointer-events: none;
+    opacity: 0.35;
+  }
+
+  .option-btn.disabled.selected {
+    opacity: 1;
+  }
+
+  .progress-dots {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 40px;
+  }
+
+  .progress-dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--border);
+    transition: background 0.3s, transform 0.3s;
+  }
+
+  .progress-dot.active {
+    background: var(--text-primary);
+    transform: scale(1.4);
+  }
+
+  .progress-dot.done {
+    background: var(--text-secondary);
+  }
+
+  /* ═══ Analyzing Screen ═══ */
+  .analyzing-container {
+    text-align: center;
+  }
+
+  .analyzing-hex {
+    width: 56px; height: 48px;
+    margin: 0 auto 32px;
+    animation: hexRotate 2s linear infinite;
+  }
+
+  .analyzing-label {
+    font-family: var(--font-body);
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    color: var(--text-secondary);
+    margin-bottom: 16px;
+  }
+
+  .analyzing-percent {
+    font-family: var(--font-mono);
+    font-size: clamp(36px, 8vw, 52px);
+    font-weight: 200;
+    color: var(--text-primary);
+    letter-spacing: 0.05em;
+    margin-bottom: 24px;
+  }
+
+  .analyzing-bar {
+    width: 200px;
+    height: 1px;
+    background: var(--border);
+    margin: 0 auto;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .analyzing-bar::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: var(--accent-blue);
+    animation: analyzeProgress 2.5s var(--transition-smooth) forwards;
+  }
+
+  /* ═══ Result Screen ═══ */
+  .result-container {
+    width: 100%;
+    max-width: 380px;
+    height: 100%;
+    overflow-y: auto;
+    padding: 40px 20px 80px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .result-container::-webkit-scrollbar { display: none; }
+
+  .result-header-label {
+    font-family: var(--font-body);
+    font-size: 11px;
+    letter-spacing: 0.35em;
+    color: var(--text-tertiary);
+    text-align: center;
+    margin-bottom: 8px;
+  }
+
+  .result-header-title {
+    font-family: var(--font-display);
+    font-size: clamp(18px, 5vw, 26px);
+    font-weight: 400;
+    letter-spacing: 0.2em;
+    text-align: center;
+    margin-bottom: 32px;
+    color: var(--text-primary);
+    text-shadow: var(--text-glow);
+  }
+
+  .profile-card {
+    background: rgba(255,255,255,0.025);
+    border: 0.5px solid var(--border);
+    border-radius: 6px;
+    padding: 28px 24px;
+    margin-bottom: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .profile-card::before {
+    content: '';
+    position: absolute;
+    top: -50%; left: -50%;
+    width: 200%; height: 200%;
+    background: radial-gradient(ellipse at 30% 20%, var(--card-glow, rgba(74,144,217,0.06)) 0%, transparent 50%);
+    pointer-events: none;
+  }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .card-badge {
+    width: 36px; height: 36px;
+    border-radius: 3px;
+    background: rgba(255,255,255,0.06);
+    border: 0.5px solid var(--card-glow, #4A90D9);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+
+  .card-type-zh {
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 400;
+    letter-spacing: 0.12em;
+    color: var(--text-primary);
+    text-shadow: var(--text-glow);
+  }
+
+  .card-type-en {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: var(--text-tertiary);
+    margin-top: 2px;
+  }
+
+  .card-desc {
+    font-family: var(--font-body);
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.8;
+    margin-bottom: 20px;
+    padding-bottom: 18px;
+    border-bottom: 0.5px solid var(--border);
+    letter-spacing: 0.04em;
+  }
+
+  .score-row {
+    display: flex;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+
+  .score-label {
+    font-family: var(--font-body);
+    font-size: 13px;
+    color: var(--text-secondary);
+    min-width: 72px;
+    letter-spacing: 0.06em;
+  }
+
+  .score-stars {
+    display: flex;
+    gap: 5px;
+  }
+
+  .score-star {
+    font-size: 13px;
+    color: var(--text-tertiary);
+    display: inline-block;
+  }
+
+  .score-star.lit {
+    color: var(--card-glow, var(--accent-blue));
+    animation: starPop 0.4s var(--transition-smooth) forwards;
+  }
+
+  .card-directions {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 0.5px solid var(--border);
+  }
+
+  .card-dir-label {
+    font-family: var(--font-body);
+    font-size: 10px;
+    color: var(--text-tertiary);
+    letter-spacing: 0.2em;
+    margin-bottom: 8px;
+  }
+
+  .card-dir-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .card-dir-tag {
+    font-family: var(--font-body);
+    font-size: 12px;
+    padding: 5px 14px;
+    border: 0.5px solid var(--border);
+    border-radius: 2px;
+    color: var(--text-secondary);
+    letter-spacing: 0.08em;
+  }
+
+  .card-footer {
+    margin-top: 20px;
+    text-align: center;
+    font-family: var(--font-body);
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    color: var(--text-tertiary);
+    opacity: 0.7;
+  }
+
+  .result-actions {
+    margin-top: 8px;
+  }
+
+  .result-btn {
+    display: block;
+    width: 100%;
+    padding: 15px;
+    margin-bottom: 10px;
+    border-radius: 3px;
+    font-family: var(--font-body);
+    font-size: 15px;
+    text-align: center;
+    letter-spacing: 0.12em;
+    cursor: pointer;
+    background: rgba(255,255,255,0.05);
+    border: 0.5px solid var(--border);
+    color: var(--text-primary);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: all 0.3s;
+  }
+
+  .result-btn.primary {
+    background: rgba(255,255,255,0.1);
+    border-color: var(--border-active);
+  }
+
+  .result-btn:active {
+    background: rgba(255,255,255,0.16);
+    border-color: rgba(255,255,255,0.4);
+  }
+
+  .result-btn.reset {
+    font-size: 12px;
+    margin-top: 20px;
+    background: transparent;
+    border-color: transparent;
+    color: var(--text-tertiary);
+    letter-spacing: 0.15em;
+  }
+
+  .share-hint {
+    font-family: var(--font-body);
+    font-size: 11px;
+    color: var(--text-tertiary);
+    text-align: center;
+    margin-top: 8px;
+    opacity: 0.6;
+    letter-spacing: 0.06em;
+  }
+
+  /* ═══ QR Modal ═══ */
+  .modal-overlay {
+    position: fixed; top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s var(--transition-smooth);
+  }
+
+  .modal-overlay.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .modal-box {
+    background: rgba(18,18,28,0.96);
+    border: 0.5px solid var(--border-active);
+    border-radius: 8px;
+    padding: 32px 28px 24px;
+    text-align: center;
+    width: 280px;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    transform: scale(0.93);
+    transition: transform 0.35s var(--transition-smooth);
+  }
+
+  .modal-overlay.show .modal-box {
+    transform: scale(1);
+  }
+
+  .modal-title {
+    font-family: var(--font-display);
+    font-size: 18px;
+    letter-spacing: 0.15em;
+    margin-bottom: 6px;
+    color: var(--text-primary);
+  }
+
+  .modal-subtitle {
+    font-family: var(--font-body);
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-bottom: 20px;
+    letter-spacing: 0.06em;
+  }
+
+  .modal-qr {
+    width: 180px; height: 180px;
+    margin: 0 auto 20px;
+    border-radius: 4px;
+    background: #fff;
+    padding: 8px;
+  }
+
+  .modal-qr img {
+    width: 100%; height: 100%;
+    object-fit: contain;
+  }
+
+  .modal-close {
+    font-size: 12px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    padding: 8px 24px;
+    border: 0.5px solid var(--border);
+    border-radius: 2px;
+    background: transparent;
+    letter-spacing: 0.12em;
+    font-family: var(--font-mono);
+    transition: all 0.25s;
+  }
+
+  .modal-close:active {
+    background: rgba(255,255,255,0.08);
+    border-color: var(--border-active);
+    color: var(--text-primary);
+  }
+
+  /* ═══ 移动端安全区域适配 ═══ */
+  @supports (padding-bottom: env(safe-area-inset-bottom)) {
+    .result-container {
+      padding-bottom: calc(80px + env(safe-area-inset-bottom));
+    }
+  }
+</style>
+</head>
+<body>
+  <canvas id="particles"></canvas>
+  <div id="scan-overlay"></div>
+  <div id="app"></div>
+
+  <!-- 二维码模态框 -->
+  <div class="modal-overlay" id="qr-modal" onclick="hideQRModal(event)">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-title">加入科技创新社</div>
+      <div class="modal-subtitle">扫码加入招新群</div>
+      <div class="modal-qr">
+        <img src="434c4f8612182feeb166975229ef6b49.jpg" alt="招新群二维码">
+      </div>
+      <button class="modal-close" onclick="hideQRModal()">CLOSE</button>
+    </div>
+  </div>
+
+<script>
+// ─── Canvas 粒子系统 ───
+const canvas = document.getElementById('particles');
+const ctx = canvas.getContext('2d');
+
+let particles = [];
+let dataPackets = [];
+let gridNodes = [];
+const PARTICLE_COUNT = 70;
+const NODE_COUNT = 12;
+const CONNECTION_DIST = 130;
+
+function resizeCanvas() {
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = window.innerWidth * dpr;
+  canvas.height = window.innerHeight * dpr;
+  canvas.style.width = window.innerWidth + 'px';
+  canvas.style.height = window.innerHeight + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+// ═══ 普通微粒 ═══
+class Particle {
+  constructor() {
+    this.reset();
+  }
+
+  reset() {
+    this.x = Math.random() * window.innerWidth;
+    this.y = Math.random() * window.innerHeight;
+    const angle = Math.random() * Math.PI * 2;
+    const speed = Math.random() * 0.25 + 0.08;
+    this.vx = Math.cos(angle) * speed;
+    this.vy = Math.sin(angle) * speed;
+    this.size = Math.random() * 1.6 + 0.5;
+    this.opacity = Math.random() * 0.4 + 0.08;
+    const r = Math.random();
+    if (r > 0.45) {
+      this.color = `rgba(100,180,255,${this.opacity})`;
+    } else if (r > 0.2) {
+      this.color = `rgba(200,220,255,${this.opacity})`;
+    } else {
+      this.color = `rgba(140,190,230,${this.opacity * 0.6})`;
+    }
+    this.pulse = Math.random() * Math.PI * 2;
+    this.pulseSpeed = Math.random() * 0.02 + 0.005;
+  }
+
+  update() {
+    this.x += this.vx;
+    this.y += this.vy;
+    this.pulse += this.pulseSpeed;
+    if (this.x < -20) this.x = window.innerWidth + 20;
+    if (this.x > window.innerWidth + 20) this.x = -20;
+    if (this.y < -20) this.y = window.innerHeight + 20;
+    if (this.y > window.innerHeight + 20) this.y = -20;
+  }
+
+  draw(ctx) {
+    const glow = Math.sin(this.pulse) * 0.3 + 0.7;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+    ctx.fillStyle = this.color;
+    ctx.fill();
+    // 微弱光晕
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size * 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(100,180,255,${this.opacity * 0.08 * glow})`;
+    ctx.fill();
+  }
+}
+
+// ═══ 节点头（较大的锚点粒子，有脉冲光环） ═══
+class GridNode {
+  constructor() {
+    this.reset();
+  }
+
+  reset() {
+    this.x = Math.random() * window.innerWidth;
+    this.y = Math.random() * window.innerHeight;
+    this.vx = (Math.random() - 0.5) * 0.12;
+    this.vy = (Math.random() - 0.5) * 0.12;
+    this.size = Math.random() * 2.2 + 1.4;
+    this.ringPhase = Math.random() * Math.PI * 2;
+    this.ringSpeed = Math.random() * 0.015 + 0.006;
+    this.opacity = Math.random() * 0.3 + 0.1;
+  }
+
+  update() {
+    this.x += this.vx;
+    this.y += this.vy;
+    this.ringPhase += this.ringSpeed;
+    if (this.x < -20) this.x = window.innerWidth + 20;
+    if (this.x > window.innerWidth + 20) this.x = -20;
+    if (this.y < -20) this.y = window.innerHeight + 20;
+    if (this.y > window.innerHeight + 20) this.y = -20;
+  }
+
+  draw(ctx) {
+    const pulse = Math.sin(this.ringPhase) * 0.5 + 0.5;
+
+    // 外围脉冲光环
+    const ringR = this.size * 6 + pulse * this.size * 4;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, ringR, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(100,160,220,${this.opacity * 0.25 * (1 - pulse * 0.6)})`;
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
+
+    // 第二圈光环（反向脉冲）
+    const ring2R = this.size * 10 + (1 - pulse) * this.size * 5;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, ring2R, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(100,160,220,${this.opacity * 0.12})`;
+    ctx.lineWidth = 0.3;
+    ctx.stroke();
+
+    // 核心亮点
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(180,220,255,${this.opacity + pulse * 0.2})`;
+    ctx.fill();
+
+    // 核心光晕
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size * 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(100,160,220,${this.opacity * 0.15})`;
+    ctx.fill();
+  }
+}
+
+// ═══ 数据包（沿连线滑动的亮点） ═══
+class DataPacket {
+  constructor(p1, p2) {
+    this.p1 = p1;
+    this.p2 = p2;
+    this.t = Math.random(); // 在线段上的位置 0-1
+    this.speed = Math.random() * 0.004 + 0.002;
+    this.direction = Math.random() > 0.5 ? 1 : -1;
+  }
+
+  update() {
+    this.t += this.speed * this.direction;
+    if (this.t > 1) { this.t = 1; this.direction = -1; }
+    if (this.t < 0) { this.t = 0; this.direction = 1; }
+  }
+
+  draw(ctx) {
+    const x = this.p1.x + (this.p2.x - this.p1.x) * this.t;
+    const y = this.p1.y + (this.p2.y - this.p1.y) * this.t;
+    ctx.beginPath();
+    ctx.arc(x, y, 1.6, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(180,220,255,0.5)';
+    ctx.fill();
+    // 拖尾光晕
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(140,200,255,0.12)';
+    ctx.fill();
+  }
+}
+
+// ═══ 背景网格 ═══
+let gridCache = null;
+let gridCacheDim = { w: 0, h: 0 };
+
+function drawGrid() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  if (gridCache && gridCacheDim.w === w && gridCacheDim.h === h) {
+    ctx.drawImage(gridCache, 0, 0);
+    return;
+  }
+
+  // 离屏 Canvas 缓存网格（网格不每帧重绘）
+  const offscreen = document.createElement('canvas');
+  offscreen.width = w;
+  offscreen.height = h;
+  const gctx = offscreen.getContext('2d');
+
+  const spacing = 70;
+  const horizonY = h * 0.55;
+
+  // 水平线（透视效果：越远越密越暗）
+  for (let y = horizonY; y < h + spacing; y += spacing) {
+    const distFromHorizon = (y - horizonY) / (h - horizonY);
+    const alpha = 0.035 * (1 - distFromHorizon * 0.7);
+    gctx.beginPath();
+    gctx.moveTo(0, y);
+    gctx.lineTo(w, y);
+    gctx.strokeStyle = `rgba(100,160,220,${alpha})`;
+    gctx.lineWidth = 0.5;
+    gctx.stroke();
+  }
+
+  // 垂直线（向中心汇聚的微弱透视）
+  const centerX = w / 2;
+  for (let x = 0; x < w + spacing; x += spacing) {
+    const dx = (x - centerX) / centerX;
+    const alpha = 0.03 * (1 - Math.abs(dx) * 0.5);
+    gctx.beginPath();
+    gctx.moveTo(x, horizonY * 0.3);
+    gctx.lineTo(x + dx * 120, h);
+    gctx.strokeStyle = `rgba(100,160,220,${alpha})`;
+    gctx.lineWidth = 0.5;
+    gctx.stroke();
+  }
+
+  gridCache = offscreen;
+  gridCacheDim = { w, h };
+  ctx.drawImage(gridCache, 0, 0);
+}
+
+// ═══ 暗角 ═══
+function drawVignette() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const grad = ctx.createRadialGradient(w/2, h/2, Math.min(w, h) * 0.6, w/2, h/2, Math.max(w, h) * 0.8);
+  grad.addColorStop(0, 'rgba(0,0,0,0)');
+  grad.addColorStop(0.6, 'rgba(0,0,0,0.05)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.5)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+}
+
+// ═══ 初始化 ═══
+function initParticles() {
+  particles = [];
+  for (let i = 0; i < PARTICLE_COUNT; i++) {
+    particles.push(new Particle());
+  }
+
+  gridNodes = [];
+  for (let i = 0; i < NODE_COUNT; i++) {
+    gridNodes.push(new GridNode());
+  }
+
+  // 在节点之间建立数据包
+  dataPackets = [];
+  for (let i = 0; i < gridNodes.length; i++) {
+    for (let j = i + 1; j < gridNodes.length; j++) {
+      if (Math.random() < 0.25) {
+        dataPackets.push(new DataPacket(gridNodes[i], gridNodes[j]));
+      }
+    }
+  }
+}
+
+function drawConnections() {
+  const allPoints = [...particles, ...gridNodes];
+
+  // 微粒之间的连线
+  for (let i = 0; i < particles.length; i++) {
+    for (let j = i + 1; j < particles.length; j++) {
+      const dx = particles[i].x - particles[j].x;
+      const dy = particles[i].y - particles[j].y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < CONNECTION_DIST) {
+        const alpha = (1 - dist / CONNECTION_DIST) * 0.1;
+        ctx.beginPath();
+        ctx.moveTo(particles[i].x, particles[i].y);
+        ctx.lineTo(particles[j].x, particles[j].y);
+        ctx.strokeStyle = `rgba(120,180,240,${alpha})`;
+        ctx.lineWidth = 0.35;
+        ctx.stroke();
+      }
+    }
+  }
+
+  // 节点到微粒的连线（更长距离）
+  for (const node of gridNodes) {
+    for (const p of particles) {
+      const dx = node.x - p.x;
+      const dy = node.y - p.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < CONNECTION_DIST * 1.5) {
+        const alpha = (1 - dist / (CONNECTION_DIST * 1.5)) * 0.08;
+        ctx.beginPath();
+        ctx.moveTo(node.x, node.y);
+        ctx.lineTo(p.x, p.y);
+        ctx.strokeStyle = `rgba(100,160,220,${alpha})`;
+        ctx.lineWidth = 0.3;
+        ctx.stroke();
+      }
+    }
+  }
+
+  // 节点之间的连线（强一点）
+  for (let i = 0; i < gridNodes.length; i++) {
+    for (let j = i + 1; j < gridNodes.length; j++) {
+      const dx = gridNodes[i].x - gridNodes[j].x;
+      const dy = gridNodes[i].y - gridNodes[j].y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < CONNECTION_DIST * 2) {
+        const alpha = (1 - dist / (CONNECTION_DIST * 2)) * 0.2;
+        ctx.beginPath();
+        ctx.moveTo(gridNodes[i].x, gridNodes[i].y);
+        ctx.lineTo(gridNodes[j].x, gridNodes[j].y);
+        ctx.strokeStyle = `rgba(100,160,220,${alpha})`;
+        ctx.lineWidth = 0.3;
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+function animateParticles() {
+  ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+  drawGrid();
+  drawConnections();
+
+  // 画微粒
+  particles.forEach(p => { p.update(); p.draw(ctx); });
+
+  // 画节点
+  gridNodes.forEach(n => { n.update(); n.draw(ctx); });
+
+  // 画数据包
+  dataPackets.forEach(dp => { dp.update(); dp.draw(ctx); });
+
+  drawVignette();
+
+  requestAnimationFrame(animateParticles);
+}
+
+window.addEventListener('resize', () => {
+  gridCache = null; // 强制重绘网格
+  resizeCanvas();
+});
+resizeCanvas();
+initParticles();
+animateParticles();
+
+// ─── 应用状态机 ───
+const appEl = document.getElementById('app');
+
+const appState = {
+  phase: 'boot',
+  questionIndex: 0,
+  answers: [],
+  result: null
+};
+
+// ─── 题目数据 ───
+const questions = [
+  {
+    id: 1,
+    title: '看到别人用3D打印做了一个作品，你的第一反应是？',
+    options: [
+      { key: 'A', text: '它用了什么结构原理' },
+      { key: 'B', text: '我能不能做一个更实用的' },
+      { key: 'C', text: '我有个更有趣的创意' },
+      { key: 'D', text: '怎么学这个技能' }
+    ]
+  },
+  {
+    id: 2,
+    title: '看到一个生活中的问题，你通常会？',
+    options: [
+      { key: 'A', text: '分析问题的根本原因' },
+      { key: 'B', text: '想办法设计解决方案' },
+      { key: 'C', text: '尝试动手制作工具解决' },
+      { key: 'D', text: '记录下来等以后研究' }
+    ]
+  },
+  {
+    id: 3,
+    title: '如果选择深入一个方向，你更倾向于？',
+    options: [
+      { key: 'A', text: '机械结构设计' },
+      { key: 'B', text: '代码和人工智能' },
+      { key: 'C', text: '电子与硬件开发' },
+      { key: 'D', text: '跨领域融合创造' }
+    ]
+  },
+  {
+    id: 4,
+    title: '参加科技竞赛时，你最希望？',
+    options: [
+      { key: 'A', text: '完成一个真正实用的作品' },
+      { key: 'B', text: '挑战最前沿的复杂技术' },
+      { key: 'C', text: '展示一个前所未有的创意' },
+      { key: 'D', text: '和团队一起协作创造' }
+    ]
+  },
+  {
+    id: 5,
+    title: '你认为"创造"是什么？',
+    options: [
+      { key: 'A', text: '把想法一步步变成现实' },
+      { key: 'B', text: '用技术解决真实世界的问题' },
+      { key: 'C', text: '探索从未有人涉足的领域' },
+      { key: 'D', text: '不断尝试、失败、再尝试' }
+    ]
+  },
+  {
+    id: 6,
+    title: '以下哪个最接近你理想中的身份？',
+    options: [
+      { key: 'A', text: '工程师：用技术构建世界' },
+      { key: 'B', text: '发明家：创造前所未有的东西' },
+      { key: 'C', text: '科学探索者：揭开未知的奥秘' },
+      { key: 'D', text: '未来创业者：把创意变成事业' }
+    ]
+  }
+];
+
+// ─── 评分引擎 ───
+const PERSONALITIES = {
+  engineer: {
+    name: '未来工程师',
+    en: 'FUTURE ENGINEER',
+    color: '#4A90D9',
+    directions: '3D打印 · 智能硬件 · 工程设计',
+    desc: '你相信实践出真知。结构、逻辑、精度是你思考的基石。你享受从图纸到实物的每一个步骤，是团队中不可或缺的建造者。',
+    badge: '◇'
+  },
+  inventor: {
+    name: '发明创造家',
+    en: 'INVENTOR CREATOR',
+    color: '#D4A853',
+    directions: '产品设计 · 原型开发 · 创意工坊',
+    desc: '你的脑中永远有一个"更好的版本"。你不满足于现有的答案，总是想做出前所未见的东西——真正的创造者。',
+    badge: '◆'
+  },
+  ai_explorer: {
+    name: 'AI探索者',
+    en: 'AI EXPLORER',
+    color: '#8B5CF6',
+    directions: '机器学习 · 算法设计 · 智能应用',
+    desc: '代码是你的画笔，算法是你的罗盘。你着迷于用数据和智能解决复杂问题，在未知的数字疆域中探索一切可能。',
+    badge: '◈'
+  },
+  cross_maker: {
+    name: '跨界创客',
+    en: 'CROSS-BOUNDARY MAKER',
+    color: '#34D399',
+    directions: '综合创新 · 跨领域项目 · 创业实践',
+    desc: '你不被任何学科定义。你游走在工程、设计、商业之间，用多元视角解决复杂问题——这正是未来最稀缺的能力。',
+    badge: '⬡'
+  }
+};
+
+// 每题选项→人格映射
+const ANSWER_MAP = [
+  { A: 'engineer',    B: 'engineer',    C: 'inventor',    D: 'cross_maker' },  // Q1 3D打印
+  { A: 'engineer',    B: 'engineer',    C: 'inventor',    D: 'cross_maker' },  // Q2 解决问题
+  { A: 'engineer',    B: 'ai_explorer', C: 'engineer',    D: 'cross_maker' },  // Q3 方向偏好
+  { A: 'engineer',    B: 'ai_explorer', C: 'inventor',    D: 'cross_maker' },  // Q4 竞赛
+  { A: 'inventor',    B: 'engineer',    C: 'ai_explorer', D: 'cross_maker' },  // Q5 创造观
+  { A: 'engineer',    B: 'inventor',    C: 'ai_explorer', D: 'cross_maker' },  // Q6 身份
+];
+
+const PRIORITY = ['engineer', 'inventor', 'ai_explorer', 'cross_maker'];
+
+function calculateResult() {
+  const counts = { engineer: 0, ai_explorer: 0, inventor: 0, cross_maker: 0 };
+
+  appState.answers.forEach((answer, idx) => {
+    const mapped = ANSWER_MAP[idx][answer];
+    if (mapped) counts[mapped]++;
+  });
+
+  // 最高票 → 主导人格
+  let maxType = null;
+  let maxCount = -1;
+  for (const type of PRIORITY) {
+    if (counts[type] > maxCount) {
+      maxCount = counts[type];
+      maxType = type;
+    }
+  }
+
+  // 星级计算（1-5星）
+  const total = appState.answers.length || 1;
+  const engScore = clampStar(Math.round((counts.engineer / total) * 5 + 1.5));
+  const innovScore = clampStar(Math.round(((counts.inventor + counts.ai_explorer * 0.5) / total) * 5 + 1.5));
+  const practScore = clampStar(Math.round(((counts.inventor + counts.engineer * 0.5) / total) * 5 + 1.5));
+  const explorScore = clampStar(Math.round(((counts.ai_explorer + counts.cross_maker * 0.5) / total) * 5 + 1.5));
+
+  return {
+    type: maxType,
+    personality: PERSONALITIES[maxType],
+    scores: {
+      engineering: engScore,
+      innovation: innovScore,
+      practice: practScore,
+      exploration: explorScore
+    }
+  };
+}
+
+function clampStar(val) {
+  return Math.max(1, Math.min(5, val));
+}
+
+// ─── DOM 工具函数 ───
+function renderScreen(html) {
+  appEl.innerHTML = html;
+}
+
+function showScanline() {
+  const sl = document.getElementById('scan-overlay');
+  sl.style.transition = 'none';
+  sl.style.top = (30 + Math.random() * 40) + '%';
+  sl.style.opacity = '1';
+  sl.offsetHeight; // force reflow
+  sl.style.transition = 'opacity 0.6s ease-out';
+  sl.style.opacity = '0';
+}
+
+// ─── Boot Screen ───
+function renderBootScreen() {
+  const title = '天宫创客空间';
+  const chars = title.split('').map((c, i) =>
+    `<span class="char" style="animation-delay:${0.6 + i * 0.07}s">${c}</span>`
+  ).join('');
+
+  renderScreen(`
+    <div class="screen">
+      <div class="boot-container">
+        <div class="boot-school">哈尔滨第三中学校 · 科技创新社</div>
+        <div class="boot-title">${chars}</div>
+        <div class="boot-subtitle">发现你的创造者人格</div>
+        <div class="boot-loading">
+          <div class="boot-load-line">
+            <span class="prefix">></span>
+            <span class="label">正在扫描创造力数据库...</span>
+            <span class="bar"></span>
+          </div>
+          <div class="boot-load-line">
+            <span class="prefix">></span>
+            <span class="label">正在分析想象力矩阵...</span>
+            <span class="bar"></span>
+          </div>
+          <div class="boot-load-line">
+            <span class="prefix">></span>
+            <span class="label">正在准备你的创客档案...</span>
+            <span class="bar"></span>
+          </div>
+        </div>
+        <button class="boot-btn" onclick="startQuiz()">开 始 检 测 ▸</button>
+      </div>
+    </div>
+  `);
+}
+
+function startQuiz() {
+  appState.phase = 'question';
+  appState.questionIndex = 0;
+  appState.answers = [];
+  renderQuestionScreen();
+}
+
+// ─── Question Screen ───
+function renderQuestionScreen() {
+  const q = questions[appState.questionIndex];
+
+  const optionsHTML = q.options.map(opt => {
+    const answered = appState.answers[appState.questionIndex] !== undefined;
+    const isSelected = appState.answers[appState.questionIndex] === opt.key;
+    let cls = '';
+    if (isSelected) cls = ' selected';
+    else if (answered) cls = ' disabled';
+    return `<button class="option-btn${cls}" data-key="${opt.key}">
+      <span class="key">${opt.key}</span>${opt.text}
+    </button>`;
+  }).join('');
+
+  const dotsHTML = questions.map((_, i) => {
+    let cls = '';
+    if (i === appState.questionIndex) cls = ' active';
+    else if (appState.answers[i] !== undefined) cls = ' done';
+    return `<span class="progress-dot${cls}"></span>`;
+  }).join('');
+
+  renderScreen(`
+    <div class="screen" style="animation: fadeInUp 0.4s var(--transition-smooth)">
+      <div class="question-container">
+        <div class="question-header">
+          <span class="question-num">QUEST ${String(q.id).padStart(2,'0')} / 06</span>
+        </div>
+        <div class="question-title">${q.title}</div>
+        ${optionsHTML}
+        <div class="progress-dots">${dotsHTML}</div>
+      </div>
+    </div>
+  `);
+
+  // 绑定点击
+  document.querySelectorAll('.option-btn:not(.disabled)').forEach(btn => {
+    btn.addEventListener('click', function() {
+      selectAnswer(this.dataset.key);
+    });
+  });
+}
+
+function selectAnswer(key) {
+  appState.answers[appState.questionIndex] = key;
+  showScanline();
+  renderQuestionAnswered(key);
+
+  setTimeout(() => {
+    if (appState.questionIndex < 5) {
+      appState.questionIndex++;
+      renderQuestionScreen();
+    } else {
+      appState.phase = 'analyzing';
+      renderAnalyzingScreen();
+    }
+  }, 700);
+}
+
+function renderQuestionAnswered(selectedKey) {
+  const q = questions[appState.questionIndex];
+
+  const optionsHTML = q.options.map(opt => {
+    const isSelected = opt.key === selectedKey;
+    const cls = isSelected ? ' selected' : ' disabled';
+    return `<button class="option-btn${cls}">
+      <span class="key">${opt.key}</span>${opt.text}
+    </button>`;
+  }).join('');
+
+  const dotsHTML = questions.map((_, i) => {
+    let cls = '';
+    if (i === appState.questionIndex) cls = ' active';
+    else if (appState.answers[i] !== undefined) cls = ' done';
+    return `<span class="progress-dot${cls}"></span>`;
+  }).join('');
+
+  renderScreen(`
+    <div class="screen" style="animation: fadeInUp 0.4s var(--transition-smooth)">
+      <div class="question-container">
+        <div class="question-header">
+          <span class="question-num">QUEST ${String(q.id).padStart(2,'0')} / 06</span>
+        </div>
+        <div class="question-title">${q.title}</div>
+        ${optionsHTML}
+        <div class="progress-dots">${dotsHTML}</div>
+      </div>
+    </div>
+  `);
+}
+
+// ─── Analyzing Screen ───
+function renderAnalyzingScreen() {
+  renderScreen(`
+    <div class="screen">
+      <div class="analyzing-container">
+        <div class="analyzing-hex">
+          <svg viewBox="0 0 56 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="28,2 52,14 52,34 28,46 4,34 4,14"
+              stroke="rgba(255,255,255,0.25)" stroke-width="1" fill="none"/>
+          </svg>
+        </div>
+        <div class="analyzing-label">正在解析你的创造者基因...</div>
+        <div class="analyzing-percent" id="analyze-percent">0%</div>
+        <div class="analyzing-bar"></div>
+      </div>
+    </div>
+  `);
+
+  animatePercent();
+}
+
+function animatePercent() {
+  const el = document.getElementById('analyze-percent');
+  if (!el) return;
+  const duration = 2400;
+  const start = performance.now();
+
+  function easeOutCubic(t) {
+    return 1 - Math.pow(1 - t, 3);
+  }
+
+  function tick(now) {
+    const elapsed = now - start;
+    const progress = Math.min(elapsed / duration, 1);
+    const eased = easeOutCubic(progress);
+    const p = Math.round(eased * 100);
+    el.textContent = p + '%';
+
+    if (progress < 1) {
+      requestAnimationFrame(tick);
+    } else {
+      setTimeout(() => {
+        appState.result = calculateResult();
+        appState.phase = 'result';
+        renderResultScreen();
+      }, 350);
+    }
+  }
+
+  requestAnimationFrame(tick);
+}
+
+// ─── Result Screen ───
+function renderResultScreen() {
+  const r = appState.result;
+  const p = r.personality;
+  const scores = r.scores;
+  const glowColor = p.color;
+
+  const starRow = (label, count, rowIdx) => {
+    let stars = '';
+    for (let i = 1; i <= 5; i++) {
+      if (i <= count) {
+        stars += `<span class="score-star lit" style="animation-delay:${0.25 + rowIdx * 0.15 + i * 0.12}s">◆</span>`;
+      } else {
+        stars += `<span class="score-star" style="animation-delay:${0.25 + rowIdx * 0.15 + i * 0.12}s">◇</span>`;
+      }
+    }
+    return `<div class="score-row">
+      <span class="score-label">${label}</span>
+      <div class="score-stars">${stars}</div>
+    </div>`;
+  };
+
+  const dirTags = p.directions.split(' · ').map(d =>
+    `<span class="card-dir-tag">${d}</span>`
+  ).join('');
+
+  renderScreen(`
+    <div class="screen" style="justify-content: flex-start;">
+      <div class="result-container">
+        <div class="result-header-label" style="animation: fadeIn 0.5s var(--transition-smooth) forwards">创 客 档 案</div>
+        <div class="result-header-title" style="animation: fadeIn 0.5s var(--transition-smooth) 0.12s forwards; opacity:0; animation-fill-mode:forwards">你的创客检测报告</div>
+
+        <div class="profile-card" style="--card-glow: ${glowColor}; animation: fadeInScale 0.55s var(--transition-smooth) 0.25s forwards; opacity:0; animation-fill-mode:forwards">
+          <div class="card-header">
+            <div class="card-badge">${p.badge}</div>
+            <div>
+              <div class="card-type-zh">${p.name}</div>
+              <div class="card-type-en">${p.en}</div>
+            </div>
+          </div>
+          <div class="card-desc">${p.desc}</div>
+
+          ${starRow('工程思维', scores.engineering, 0)}
+          ${starRow('创新意识', scores.innovation, 1)}
+          ${starRow('实践能力', scores.practice, 2)}
+          ${starRow('探索精神', scores.exploration, 3)}
+
+          <div class="card-directions">
+            <div class="card-dir-label">推 荐 方 向</div>
+            <div class="card-dir-tags">${dirTags}</div>
+          </div>
+          <div class="card-footer">加入天宫创客空间 · 科技创新社</div>
+        </div>
+
+        <div class="result-actions" style="animation: fadeInUp 0.55s var(--transition-smooth) 0.5s forwards; opacity:0; animation-fill-mode:forwards">
+          <button class="result-btn primary" onclick="showQRModal()">加入科技创新社 ▸</button>
+          <button class="result-btn" onclick="shareProfile()">分享创客人格 ⬏</button>
+          <button class="result-btn reset" onclick="resetQuiz()">重新检测 ↺</button>
+          <div class="share-hint">长按截图保存你的创客档案</div>
+        </div>
+      </div>
+    </div>
+  `);
+}
+
+function shareProfile() {
+  const p = appState.result.personality;
+  const shareText = `我在天宫创客空间检测出创客人格：${p.name}（${p.en}）。来测测你是什么类型？`;
+
+  if (navigator.share) {
+    navigator.share({
+      title: '天宫创客空间 · 创客人格检测',
+      text: shareText,
+    }).catch(() => {});
+  } else if (navigator.clipboard) {
+    navigator.clipboard.writeText(shareText).then(() => {
+      alert('已复制分享文案到剪贴板，截图分享你的创客档案吧！');
+    }).catch(() => {
+      alert('请截图分享你的创客档案！');
+    });
+  } else {
+    alert('请截图分享你的创客档案！');
+  }
+}
+
+// ─── QR Modal ───
+function showQRModal() {
+  document.getElementById('qr-modal').classList.add('show');
+}
+
+function hideQRModal(e) {
+  if (e && e.target !== e.currentTarget) return;
+  document.getElementById('qr-modal').classList.remove('show');
+}
+
+// ─── Reset ───
+function resetQuiz() {
+  appState.phase = 'boot';
+  appState.questionIndex = 0;
+  appState.answers = [];
+  appState.result = null;
+  renderBootScreen();
+}
+
+// ─── 启动 ───
+renderBootScreen();
+</script>
+</body>
+</html>
